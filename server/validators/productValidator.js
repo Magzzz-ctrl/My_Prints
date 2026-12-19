@@ -33,6 +33,15 @@ export const createProductSchema = z.object({
   featured: z.boolean().optional().default(false),
 });
 
+export const updateProductSchema = createProductSchema
+  .partial()
+  .extend({
+    isActive: z.boolean().optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one product field is required to update',
+  });
+
 export const updateInventorySchema = z.object({
   productId: z.string().min(1),
   color: z.string().trim().min(1),

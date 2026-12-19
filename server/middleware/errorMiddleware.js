@@ -36,7 +36,7 @@ export function errorHandler(err, req, res, _next) {
   // Multer file upload error
   if (err.name === 'MulterError') {
     statusCode = 400;
-    message = err.code === 'LIMIT_FILE_SIZE' ? 'File exceeds 10MB limit' : err.message;
+    message = err.code === 'LIMIT_FILE_SIZE' ? 'File exceeds 5MB limit' : err.message;
   }
 
   if (statusCode >= 500) {

@@ -242,6 +242,15 @@ export function StudioPage() {
 
   const handleFileUpload = async (file, targetSide = activeSide) => {
     if (!file) return;
+    const allowedTypes = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp']);
+    if (!allowedTypes.has(file.type)) {
+      toast.error('Only PNG, JPEG, and WEBP images are supported.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image exceeds 5MB limit. Please choose a smaller file.');
+      return;
+    }
     const dataUrl = await readFileAsDataUrl(file);
     const loadedImg = await loadPreviewImageForSide(targetSide, dataUrl);
 
@@ -696,7 +705,7 @@ export function StudioPage() {
                       : `Upload Image for ${activeSide === 'back' ? 'Back Side' : 'Front Side'} (or Ctrl+V)`}
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/png,image/jpeg,image/webp"
                       className="hidden"
                       onChange={(e) => handleFileUpload(e.target.files?.[0], activeSide)}
                     />

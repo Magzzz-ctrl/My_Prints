@@ -7,6 +7,8 @@ import {
 } from '../controllers/uploadController.js';
 import { requireAuth, requireRole } from '../middleware/authMiddleware.js';
 import { uploadImageMiddleware } from '../middleware/uploadMiddleware.js';
+import { validate } from '../middleware/validateMiddleware.js';
+import { uploadDesignBodySchema } from '../validators/uploadValidator.js';
 
 const router = Router();
 
@@ -17,6 +19,7 @@ router.post(
     { name: 'design', maxCount: 1 },
     { name: 'preview', maxCount: 1 },
   ]),
+  validate(uploadDesignBodySchema),
   uploadDesign
 );
 router.get('/', requireAuth, listMyDesigns);

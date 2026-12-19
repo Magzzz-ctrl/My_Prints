@@ -10,3 +10,7 @@ export const verifyRazorpayPaymentSchema = z.object({
   razorpayPaymentId: z.string().min(1),
   razorpaySignature: z.string().min(1),
 });
+
+export const updatePaymentStatusSchema = z.object({
+  status: z.enum(['pending', 'paid', 'failed', 'refunded']),
+});

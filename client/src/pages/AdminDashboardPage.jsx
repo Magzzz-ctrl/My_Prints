@@ -726,7 +726,7 @@ export function AdminDashboardPage() {
                           : `Upload Mockup v${(order.mockupVersions?.length || 0) + 1}`}
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/png,image/jpeg,image/webp"
                           className="hidden"
                           onChange={(e) => handleMockupUpload(order._id, e.target.files?.[0])}
                         />

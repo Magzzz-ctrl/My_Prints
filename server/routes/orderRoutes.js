@@ -16,6 +16,7 @@ import {
   createOrderSchema,
   mockupResponseSchema,
   updateOrderStatusSchema,
+  uploadMockupBodySchema,
 } from '../validators/orderValidator.js';
 
 const router = Router();
@@ -36,6 +37,7 @@ router.post(
   requireAuth,
   requireRole('admin'),
   uploadImageMiddleware.single('mockup'),
+  validate(uploadMockupBodySchema),
   uploadMockupVersion
 );
 router.patch(

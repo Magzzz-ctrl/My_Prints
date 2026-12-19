@@ -18,7 +18,7 @@ export async function uploadBufferToCloudinary(buffer, folder = 'myprints/design
       {
         folder,
         resource_type: 'image',
-        allowed_formats: ['png', 'jpg', 'jpeg', 'webp', 'svg'],
+        allowed_formats: ['png', 'jpg', 'jpeg', 'webp'],
         transformation: [{ quality: 'auto:good', fetch_format: 'auto' }],
       },
       (error, result) => {

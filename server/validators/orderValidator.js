@@ -64,3 +64,7 @@ export const mockupResponseSchema = z.object({
   decision: z.enum(['approved', 'rejected', 'changes_requested']),
   feedback: z.string().max(1000).optional().default(''),
 });
+
+export const uploadMockupBodySchema = z.object({
+  notes: z.string().trim().max(500).optional().default(''),
+});
