@@ -30,9 +30,24 @@ export function createApp() {
     })
   );
 
+  const allowedOrigins = new Set(
+    [
+      ...env.CLIENT_URL.split(',').map((u) => u.trim().replace(/\/+$/, '')),
+      'https://my-prints-brown.vercel.app',
+      ...(!env.isProd ? ['http://localhost:5173', 'http://127.0.0.1:5173'] : []),
+    ].filter(Boolean)
+  );
+
   app.use(
     cors({
-      origin: [env.CLIENT_URL, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+      origin(origin, callback) {
+        if (!origin) return callback(null, true);
+        const cleanOrigin = origin.trim().replace(/\/+$/, '');
+        if (allowedOrigins.has(cleanOrigin)) {
+          return callback(null, true);
+        }
+        return callback(new Error(`CORS blocked origin: ${origin}`));
+      },
       credentials: true,
     })
   );
