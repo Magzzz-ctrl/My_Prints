@@ -11,11 +11,13 @@ export const sendChatMessage = asyncHandler(async (req, res) => {
   const { message, sessionId, language, currentPath } = req.body;
   const preferredLang = language || req.user?.preferredLanguage || 'en';
 
+  const historyQuery = {
+    user: req.user ? req.user._id : null,
+    sessionId,
+  };
+
   const [chatDoc, orders, products, scheduleInfo] = await Promise.all([
-    ChatHistory.findOne({
-      ...(req.user ? { user: req.user._id } : {}),
-      sessionId,
-    }),
+    ChatHistory.findOne(historyQuery),
     req.user
       ? Order.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(5).lean()
       : Promise.resolve([]),
@@ -116,7 +118,7 @@ export const getChatHistory = asyncHandler(async (req, res) => {
   }
 
   const doc = await ChatHistory.findOne({
-    ...(req.user ? { user: req.user._id } : {}),
+    user: req.user ? req.user._id : null,
     sessionId: String(sessionId),
   }).lean();
 

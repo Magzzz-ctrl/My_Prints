@@ -57,24 +57,24 @@ export function createApp() {
   app.use(cookieParser());
   app.use(mongoSanitize());
 
-  const apiLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 400,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many requests, please try again shortly.' },
-  });
+  const createLimiter = (max, message) =>
+    rateLimit({
+      windowMs: 15 * 60 * 1000,
+      max,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { success: false, message },
+    });
 
-  const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 40,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { success: false, message: 'Too many auth attempts, please wait 15 minutes.' },
-  });
+  const apiLimiter = createLimiter(150, 'Too many requests, please try again shortly.');
+  const authLimiter = createLimiter(20, 'Too many auth attempts, please wait 15 minutes.');
+  const chatbotLimiter = createLimiter(25, 'Too many assistant requests, please wait a few minutes.');
+  const uploadLimiter = createLimiter(20, 'Too many upload requests, please wait a few minutes.');
 
   app.use('/api', apiLimiter);
   app.use('/api/auth', authLimiter);
+  app.use('/api/chatbot/message', chatbotLimiter);
+  app.use('/api/uploads', uploadLimiter);
 
   app.get('/api/health', (_req, res) => {
     res.json({

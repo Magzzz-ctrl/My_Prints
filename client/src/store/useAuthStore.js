@@ -14,6 +14,11 @@ export const useAuthStore = create(
       isBootstrapping: true,
 
       bootstrapAuth: async () => {
+        if (!get().isAuthenticated) {
+          setAccessTokenMemory(null);
+          set({ isBootstrapping: false });
+          return;
+        }
         set({ isBootstrapping: true });
         try {
           const res = await api.post('/auth/refresh');
