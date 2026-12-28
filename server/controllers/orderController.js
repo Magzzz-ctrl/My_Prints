@@ -3,6 +3,7 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Inventory } from '../models/Inventory.js';
 import { Payment } from '../models/Payment.js';
+import { DesignUpload } from '../models/DesignUpload.js';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/AppError.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
@@ -57,6 +58,28 @@ export const createOrder = asyncHandler(async (req, res) => {
       });
     }
 
+    let verifiedFrontDesign = null;
+    if (item.designUploadId) {
+      verifiedFrontDesign = await DesignUpload.findOne({
+        _id: item.designUploadId,
+        user: req.user._id,
+      });
+      if (!verifiedFrontDesign) {
+        throw new AppError('Unauthorized or missing front design upload', 403);
+      }
+    }
+
+    let verifiedBackDesign = null;
+    if (item.backDesignUploadId) {
+      verifiedBackDesign = await DesignUpload.findOne({
+        _id: item.backDesignUploadId,
+        user: req.user._id,
+      });
+      if (!verifiedBackDesign) {
+        throw new AppError('Unauthorized or missing backside design upload', 403);
+      }
+    }
+
     const lineTotal = product.basePrice * item.quantity;
     subtotal += lineTotal;
     totalQuantity += item.quantity;
@@ -70,9 +93,10 @@ export const createOrder = asyncHandler(async (req, res) => {
       quantity: item.quantity,
       unitPrice: product.basePrice,
       printSide: item.printSide || 'front',
-      designUpload: item.designUploadId || null,
-      customImageUrl: item.customImageUrl || '',
-      overlayPreviewUrl: item.overlayPreviewUrl || '',
+      designUpload: verifiedFrontDesign?._id || null,
+      customImageUrl: verifiedFrontDesign?.imageUrl || item.customImageUrl || '',
+      overlayPreviewUrl:
+        verifiedFrontDesign?.overlayPreviewUrl || item.overlayPreviewUrl || '',
       placementConfig: item.placementConfig || {
         shirtTemplate: 'black',
         x: 0,
@@ -80,9 +104,10 @@ export const createOrder = asyncHandler(async (req, res) => {
         scale: 1,
         rotation: 0,
       },
-      backDesignUpload: item.backDesignUploadId || null,
-      backImageUrl: item.backImageUrl || '',
-      backOverlayPreviewUrl: item.backOverlayPreviewUrl || '',
+      backDesignUpload: verifiedBackDesign?._id || null,
+      backImageUrl: verifiedBackDesign?.imageUrl || item.backImageUrl || '',
+      backOverlayPreviewUrl:
+        verifiedBackDesign?.overlayPreviewUrl || item.backOverlayPreviewUrl || '',
       backPlacementConfig: item.backPlacementConfig || {
         shirtTemplate: 'black',
         x: 0,
@@ -98,9 +123,13 @@ export const createOrder = asyncHandler(async (req, res) => {
     deliveryOption === 'Express' ? 149 : subtotal >= 999 ? 0 : 49;
   const totalAmount = subtotal + deliveryFee;
 
-  // Dual-mode payment safety: fall back to COD if Razorpay isn't configured
+  // Dual-mode payment safety: use Razorpay if configured, otherwise allow Demo Online Sandbox or COD
   const effectiveMethod =
-    paymentMethod === 'RAZORPAY' && env.hasRazorpay ? 'RAZORPAY' : 'COD';
+    paymentMethod === 'RAZORPAY' && env.hasRazorpay
+      ? 'RAZORPAY'
+      : paymentMethod === 'DEMO_ONLINE' || (paymentMethod === 'RAZORPAY' && !env.hasRazorpay)
+      ? 'DEMO_ONLINE'
+      : 'COD';
 
   const schedule = await calculateExpectedDelivery({
     quantity: totalQuantity,

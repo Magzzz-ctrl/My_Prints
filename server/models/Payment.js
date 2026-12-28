@@ -16,7 +16,7 @@ const paymentSchema = new mongoose.Schema(
     },
     method: {
       type: String,
-      enum: ['RAZORPAY', 'COD'],
+      enum: ['RAZORPAY', 'DEMO_ONLINE', 'COD'],
       required: true,
     },
     status: {

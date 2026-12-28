@@ -10,8 +10,13 @@ import { Input, PasswordInput } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
 
 const schema = z.object({
-  token: z.string().min(10, 'Reset token is required'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  token: z.string().trim().min(10, 'Reset token is required').max(200),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(72)
+    .regex(/[A-Za-z]/, 'Password must contain at least one letter')
+    .regex(/[0-9]/, 'Password must contain at least one number'),
 });
 
 export function ResetPasswordPage() {

@@ -13,8 +13,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { api } from '../api/axios';
+import { useAuthStore } from '../store/useAuthStore';
 import { useNotificationStore } from '../store/useNotificationStore';
 import { safeDesignPreviewUrl } from '../utils/shirtTemplates';
+import { openRazorpayCheckout } from '../utils/razorpayCheckout';
+import { DemoCheckoutModal } from '../components/payments/DemoCheckoutModal';
 import { OrderTimeline } from '../components/orders/OrderTimeline';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -40,7 +43,9 @@ export function CustomerDashboardPage() {
   const [payments, setPayments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [feedbackMap, setFeedbackMap] = useState({});
+  const [demoPaySession, setDemoPaySession] = useState(null);
 
+  const user = useAuthStore((s) => s.user);
   const { notifications, unreadCount, fetchNotifications, markAsRead, markAllRead } =
     useNotificationStore();
 
@@ -103,44 +108,22 @@ export function CustomerDashboardPage() {
     }
   };
 
-  const handlePayWithRazorpay = async (order) => {
+  const handlePayNow = async (order) => {
     try {
-      const res = await api.post('/payments/razorpay/create-order', {
-        orderId: order._id,
-      });
-      const { razorpayOrder, keyId } = res.data;
-
-      if (!window.Razorpay) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-          script.onload = resolve;
-          script.onerror = reject;
-          document.body.appendChild(script);
+      if (order.paymentMethod === 'DEMO_ONLINE') {
+        const res = await api.post('/payments/demo/create-order', {
+          orderId: order._id,
         });
+        setDemoPaySession({ order, demoOrder: res.data.demoOrder });
+        return;
       }
-
-      const rzp = new window.Razorpay({
-        key: keyId,
-        amount: razorpayOrder.amount,
-        currency: razorpayOrder.currency,
-        name: 'MyPrints Studio',
-        description: `Order ${order.orderNumber}`,
-        order_id: razorpayOrder.id,
-        handler: async (response) => {
-          await api.post('/payments/razorpay/verify', {
-            orderId: order._id,
-            razorpayOrderId: response.razorpay_order_id,
-            razorpayPaymentId: response.razorpay_payment_id,
-            razorpaySignature: response.razorpay_signature,
-          });
-          toast.success('Payment verified!');
-          loadAll();
-        },
+      await openRazorpayCheckout({
+        order,
+        user,
+        onVerified: loadAll,
       });
-      rzp.open();
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Razorpay checkout unavailable');
+      toast.error(err.response?.data?.message || 'Online checkout unavailable');
     }
   };
 
@@ -240,11 +223,12 @@ export function CustomerDashboardPage() {
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        {order.paymentMethod === 'RAZORPAY' &&
+                        {(order.paymentMethod === 'RAZORPAY' ||
+                          order.paymentMethod === 'DEMO_ONLINE') &&
                           order.paymentStatus === 'pending' && (
                             <Button
                               size="sm"
-                              onClick={() => handlePayWithRazorpay(order)}
+                              onClick={() => handlePayNow(order)}
                               className="gap-1.5"
                             >
                               <CreditCard className="h-3.5 w-3.5" />
@@ -591,6 +575,14 @@ export function CustomerDashboardPage() {
           )}
         </>
       )}
+      <DemoCheckoutModal
+        session={demoPaySession}
+        onSuccess={() => {
+          setDemoPaySession(null);
+          loadAll();
+        }}
+        onClose={() => setDemoPaySession(null)}
+      />
     </div>
   );
 }

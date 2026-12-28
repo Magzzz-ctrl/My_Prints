@@ -25,6 +25,8 @@ import {
   renderShirtPreviewBlob,
   renderShirtPreviewDataUrl,
 } from '../utils/shirtTemplates';
+import { openRazorpayCheckout } from '../utils/razorpayCheckout';
+import { DemoCheckoutModal } from '../components/payments/DemoCheckoutModal';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
@@ -98,10 +100,13 @@ export function StudioPage() {
   const [estimate, setEstimate] = useState(null);
   const [paymentConfig, setPaymentConfig] = useState({
     razorpayEnabled: false,
+    demoPayEnabled: true,
+    testMode: true,
     codEnabled: true,
   });
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [demoPaySession, setDemoPaySession] = useState(null);
 
   const [shipping, setShipping] = useState({
     fullName: user?.address?.fullName || user?.name || '',
@@ -197,7 +202,13 @@ export function StudioPage() {
       .get('/payments/config')
       .then((res) => {
         setPaymentConfig(res.data);
-        setPaymentMethod(res.data.razorpayEnabled ? 'RAZORPAY' : 'COD');
+        setPaymentMethod(
+          res.data.razorpayEnabled
+            ? 'RAZORPAY'
+            : res.data.demoPayEnabled
+            ? 'DEMO_ONLINE'
+            : 'COD'
+        );
       })
       .catch(() => {});
   }, [searchParams]);
@@ -463,6 +474,39 @@ export function StudioPage() {
 
       const order = res.data.order;
       toast.success(`Order ${order.orderNumber} submitted!`);
+
+      if (order.paymentMethod === 'RAZORPAY') {
+        try {
+          await openRazorpayCheckout({
+            order,
+            user,
+            onVerified: () => navigate('/dashboard'),
+            onDismiss: () => navigate('/dashboard'),
+          });
+          return;
+        } catch (rzpErr) {
+          toast.error(
+            rzpErr.response?.data?.message ||
+              'Could not open Razorpay — retry Pay Now from Dashboard'
+          );
+        }
+      }
+
+      if (order.paymentMethod === 'DEMO_ONLINE') {
+        try {
+          const demoRes = await api.post('/payments/demo/create-order', {
+            orderId: order._id,
+          });
+          setDemoPaySession({ order, demoOrder: demoRes.data.demoOrder });
+          return;
+        } catch (demoErr) {
+          toast.error(
+            demoErr.response?.data?.message ||
+              'Could not open Test Checkout — retry Pay Now from Dashboard'
+          );
+        }
+      }
+
       navigate('/dashboard');
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to place order');
@@ -1064,20 +1108,37 @@ export function StudioPage() {
                     Payment Mode:{' '}
                     <strong>
                       {paymentMethod === 'RAZORPAY'
-                        ? 'Razorpay Online'
+                        ? paymentConfig.testMode
+                          ? 'Razorpay (Test Mode)'
+                          : 'Razorpay Online'
+                        : paymentMethod === 'DEMO_ONLINE'
+                        ? 'Online Pay (Test Mode)'
                         : 'Cash On Delivery (COD)'}
                     </strong>
                   </span>
                 </div>
-                {paymentConfig.razorpayEnabled && (
-                  <div className="flex gap-1.5">
+                {(paymentConfig.razorpayEnabled || paymentConfig.demoPayEnabled) && (
+                  <div className="flex items-center gap-1.5">
+                    {paymentConfig.testMode && (
+                      <Badge variant="info" className="text-[10px]">
+                        Test Mode
+                      </Badge>
+                    )}
                     <Button
                       type="button"
                       size="sm"
-                      variant={paymentMethod === 'RAZORPAY' ? 'default' : 'outline'}
-                      onClick={() => setPaymentMethod('RAZORPAY')}
+                      variant={
+                        paymentMethod === 'RAZORPAY' || paymentMethod === 'DEMO_ONLINE'
+                          ? 'default'
+                          : 'outline'
+                      }
+                      onClick={() =>
+                        setPaymentMethod(
+                          paymentConfig.razorpayEnabled ? 'RAZORPAY' : 'DEMO_ONLINE'
+                        )
+                      }
                     >
-                      Razorpay
+                      {paymentConfig.razorpayEnabled ? 'Razorpay' : 'Online Pay'}
                     </Button>
                     <Button
                       type="button"
@@ -1154,6 +1215,18 @@ export function StudioPage() {
           </div>
         </div>
       )}
+      <DemoCheckoutModal
+        session={demoPaySession}
+        onSuccess={() => {
+          setDemoPaySession(null);
+          navigate('/dashboard');
+        }}
+        onClose={() => {
+          setDemoPaySession(null);
+          toast.info('You can complete payment anytime from Dashboard.');
+          navigate('/dashboard');
+        }}
+      />
     </div>
   );
 }

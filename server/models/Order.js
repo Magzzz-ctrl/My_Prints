@@ -158,7 +158,7 @@ const orderSchema = new mongoose.Schema(
     totalAmount: { type: Number, required: true, min: 0 },
     paymentMethod: {
       type: String,
-      enum: ['RAZORPAY', 'COD'],
+      enum: ['RAZORPAY', 'DEMO_ONLINE', 'COD'],
       default: 'COD',
     },
     paymentStatus: {

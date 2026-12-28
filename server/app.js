@@ -70,11 +70,14 @@ export function createApp() {
   const authLimiter = createLimiter(20, 'Too many auth attempts, please wait 15 minutes.');
   const chatbotLimiter = createLimiter(25, 'Too many assistant requests, please wait a few minutes.');
   const uploadLimiter = createLimiter(20, 'Too many upload requests, please wait a few minutes.');
+  const paymentLimiter = createLimiter(25, 'Too many payment requests, please wait a few minutes.');
 
   app.use('/api', apiLimiter);
   app.use('/api/auth', authLimiter);
   app.use('/api/chatbot/message', chatbotLimiter);
   app.use('/api/uploads', uploadLimiter);
+  app.use('/api/payments/razorpay', paymentLimiter);
+  app.use('/api/payments/demo', paymentLimiter);
 
   app.get('/api/health', (_req, res) => {
     res.json({
