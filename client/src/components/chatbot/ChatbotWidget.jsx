@@ -60,7 +60,14 @@ export function ChatbotWidget() {
   const navigate = useNavigate();
   const location = useLocation();
   const scrollRef = useRef(null);
+  const widgetRef = useRef(null);
   const sessionId = useRef(getOrCreateSessionId());
+
+  const closeWidget = () => {
+    recognitionRef.current?.stop();
+    setListening(false);
+    setOpen(false);
+  };
 
   const speechSupported =
     typeof window !== 'undefined' &&
@@ -95,6 +102,28 @@ export function ChatbotWidget() {
       behavior: 'smooth',
     });
   }, [messages, open]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDownOutside = (event) => {
+      if (widgetRef.current && !widgetRef.current.contains(event.target)) {
+        closeWidget();
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        closeWidget();
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDownOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDownOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
 
   useEffect(() => {
     return () => {
@@ -132,13 +161,16 @@ export function ChatbotWidget() {
   const executeWebsiteCommand = (data) => {
     const cmd = data.command;
     let targetRoute = data.route;
+    let executedCommand = false;
 
     if (cmd?.type === 'SET_THEME' && (cmd.theme === 'dark' || cmd.theme === 'light')) {
       setTheme(cmd.theme);
       toast.success(`Switched to ${cmd.theme} mode`);
+      executedCommand = true;
     }
 
     if (cmd?.type === 'LOGOUT') {
+      closeWidget();
       logout().then(() => {
         navigate('/');
         toast.success('Signed out');
@@ -160,12 +192,20 @@ export function ChatbotWidget() {
         window.dispatchEvent(new CustomEvent('mv-studio-command', { detail: cmd }));
       }, 150);
       targetRoute = null;
+      executedCommand = true;
     }
 
     if (targetRoute && targetRoute !== location.pathname) {
+      executedCommand = true;
       setTimeout(() => {
         navigate(targetRoute);
       }, 450);
+    }
+
+    if (executedCommand) {
+      setTimeout(() => {
+        closeWidget();
+      }, 500);
     }
   };
 
@@ -279,7 +319,7 @@ export function ChatbotWidget() {
   const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL || 'support@myprints.in';
 
   return (
-    <div className="fixed bottom-5 right-5 z-50">
+    <div ref={widgetRef} className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-50">
       {!open ? (
         <div className="flex items-center gap-2">
           <button
@@ -306,7 +346,7 @@ export function ChatbotWidget() {
           </button>
         </div>
       ) : (
-        <div className="flex h-[550px] w-[370px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+        <div className="flex h-[550px] max-h-[calc(100dvh-2.5rem)] w-[370px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
           {/* Header */}
           <div className="flex items-center justify-between bg-gradient-to-r from-violet-600 to-indigo-600 px-4 py-3 text-white">
             <div className="flex items-center gap-2">
@@ -345,7 +385,7 @@ export function ChatbotWidget() {
               </button>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={closeWidget}
                 className="rounded-lg p-1.5 hover:bg-white/15"
                 aria-label="Close MV_Assistant"
               >
@@ -406,7 +446,10 @@ export function ChatbotWidget() {
                 {m.route && (
                   <button
                     type="button"
-                    onClick={() => navigate(m.route)}
+                    onClick={() => {
+                      navigate(m.route);
+                      closeWidget();
+                    }}
                     className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                   >
                     <Navigation className="h-3 w-3" />
